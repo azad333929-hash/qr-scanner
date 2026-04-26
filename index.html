@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Auto QR Scanner</title>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #0f0f0f;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+        h2 { margin-bottom: 20px; color: #00ffcc; text-shadow: 0 0 10px rgba(0,255,204,0.3); }
+        
+        #reader {
+            width: 100%;
+            max-width: 400px;
+            border: 4px solid #333;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #result-display {
+            margin-top: 25px;
+            width: 100%;
+            max-width: 380px;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: bold;
+            display: none; /* শুরুতে লুকানো থাকবে */
+        }
+
+        .scanning { background: #1a1a1a; border: 1px solid #f39c12; color: #f39c12; }
+        .success { background: #1a1a1a; border: 1px solid #00ffcc; color: #00ffcc; }
+        .error { background: #1a1a1a; border: 1px solid #ff4d4d; color: #ff4d4d; }
+
+        /* স্ক্যানিং বক্সের ভিতরের লাইন সরিয়ে ক্লিন লুক দেওয়ার জন্য */
+        #reader__dashboard { display: none !important; }
+        video { border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <h2>Premium QR Scanner</h2>
+
+    <div id="reader"></div>
+    
+    <div id="result-display"></div>
+
+    <script>
+        // ১. বিফ সাউন্ডের জন্য অডিও সেটআপ (স্মুথ বিপ সাউন্ড)
+        const beepSound = new Audio('https://www.soundjay.com/buttons/beep-07a.mp3');
+
+        const resultBox = document.getElementById('result-display');
+        let isScanning = false; // মাল্টিপল স্ক্যান আটকাতে ফ্ল্যাগ
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if (isScanning) return; // যদি প্রসেসিং চলতে থাকে তবে নতুন স্ক্যান নিবে না
+            isScanning = true;
+
+            // বিপ সাউন্ড বাজানো
+            beepSound.play();
+
+            // স্ট্যাটাস দেখানো
+            resultBox.style.display = 'block';
+            resultBox.className = 'scanning';
+            resultBox.innerHTML = `📡 স্ক্যান হয়েছে: ${decodedText}<br>প্রসেসিং হচ্ছে...`;
+
+            // ২. আপনার দেওয়া URL ফরমেট অনুযায়ী লিঙ্ক তৈরি
+            const apiUrl = `https://script.google.com/macros/s/AKfycbzwH9DwN_CXp8WzYhFPzCHRcX5O7lnpbNPFde9gASN70xoUVMEZVGrRc1u4dGjFg-Mh/exec?id=${encodeURIComponent(decodedText)}&key=SRMS2012`;
+
+            // ৩. ব্যাকগ্রাউন্ডে API কল করা (ফ্যাচ রিকোয়েস্ট)
+            fetch(apiUrl, { mode: 'no-cors' }) // Apps Script-এ সাধারণত no-cors লাগে
+                .then(() => {
+                    resultBox.className = 'success';
+                    resultBox.innerHTML = `✅ সফল হয়েছে!<br>ID: ${decodedText}`;
+                    
+                    // ৪. ২ সেকেন্ড পর আবার স্ক্যানার রেডি করা (Continuous Scanning)
+                    setTimeout(() => {
+                        resultBox.style.display = 'none';
+                        isScanning = false;
+                    }, 1500); 
+                })
+                .catch(err => {
+                    resultBox.className = 'error';
+                    resultBox.innerHTML = `❌ এরর! ইন্টারনাল সমস্যা।`;
+                    setTimeout(() => { isScanning = false; }, 2000);
+                });
+        }
+
+        // স্ক্যানার কনফিগারেশন
+        const html5QrCode = new Html5Qrcode("reader");
+        const config = { 
+            fps: 15, 
+            qrbox: { width: 250, height: 250 },
+            aspectRatio: 1.0 
+        };
+
+        // ৫. ক্যামেরা চালু করা এবং পারমিশন হ্যান্ডলিং
+        html5QrCode.start(
+            { facingMode: "environment" }, // পেছনের ক্যামেরা
+            config,
+            onScanSuccess
+        ).catch(err => {
+            console.error("Camera error:", err);
+            alert("ক্যামেরা পারমিশন দিন এবং নিশ্চিত করুন সাইটটি HTTPS-এ হোস্ট করা।");
+        });
+    </script>
+
+</body>
+</html>
